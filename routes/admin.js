@@ -4,6 +4,7 @@ const Admin = require("../schemas/admin");
 const bcrypt = require("bcrypt");
 const generateToken = require("../utils/generateToken");
 const verifyAdminToken = require("../middleware/verifyAdminToken");
+const questionQueue = require("../queues/statusQueues");
 
 router.post("/signup", async (req, res) => {
   const { username, password } = req.body;
@@ -15,7 +16,10 @@ router.post("/signup", async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
     const newAdmin = new Admin({ username, password: hashedPassword });
     await newAdmin.save();
-    res.status(201).json({ message: "Admin created successfully" });
+    const token = generateToken(newAdmin._id);
+    res
+      .status(201)
+      .json({ message: "Admin created successfully", token: token });
   } catch (error) {
     console.error("Error creating admin:", error);
     res.status(500).json({ message: "Internal server error" });
@@ -26,7 +30,6 @@ router.post("/login", async (req, res) => {
   const { username, password } = req.body;
   try {
     const admin = await Admin.findOne({ username });
-    console.log(admin);
     if (!admin) {
       return res.status(404).json({ message: "Admin not found" });
     }
@@ -81,6 +84,22 @@ router.post("/updateQuestion/:id", verifyAdminToken, async (req, res) => {
     if (!updatedQuestion) {
       return res.status(404).json({ message: "Question not found" });
     }
+    const startTimeQuestion = new Date(startTime);
+    const endTime = new Date(startTimeQuestion.getTime() + duration * 60 * 1000);
+    const delayToLive = Math.max(0, startTimeQuestion - new Date());
+    const delayToPast = Math.max(0, endTime - new Date());
+    // Add job to mark as live
+    await questionQueue.add(
+      "go-live",
+      { questionId: updatedQuestion._id },
+      { delay: delayToLive, jobId: `go-live-${updatedQuestion._id}` }
+    );
+
+    await questionQueue.add(
+      "go-past",
+      { questionId: updatedQuestion._id },
+      { delay: delayToPast, jobId: `go-past-${updatedQuestion._id}` }
+    );
     res.status(200).json({ message: "Question updated successfully" });
   } catch (error) {
     console.error("Error updating question:", error);
@@ -114,7 +133,24 @@ router.post("/questionUpload", verifyAdminToken, async (req, res) => {
       CreatedBy: req.adminId,
     });
     await newQuestion.save();
+    const startTimeQuestion = new Date(startTime);
+    const endTime = new Date(startTimeQuestion.getTime() + duration * 60 * 1000);
+    const delayToLive = Math.max(0, startTimeQuestion - new Date());
+    const delayToPast = Math.max(0, endTime - new Date());
+    // Add job to mark as live
+    await questionQueue.add(
+      "go-live",
+      { questionId: newQuestion._id },
+      { delay: delayToLive, jobId: `go-live-${newQuestion._id}` }
+    );
+
+    await questionQueue.add(
+      "go-past",
+      { questionId: newQuestion._id },
+      { delay: delayToPast, jobId: `go-past-${newQuestion._id}` }
+    );
     res.status(201).json({ message: "Question uploaded successfully" });
+
   } catch (error) {
     console.error("Error uploading question:", error);
     res.status(500).json({ message: "Internal server error" });
