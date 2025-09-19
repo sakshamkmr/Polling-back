@@ -19,7 +19,7 @@ router.post("/signup", async (req, res) => {
     const token = generateToken(newAdmin._id);
     res
       .status(201)
-      .json({ message: "Admin created successfully", token: token });
+      .json({ message: "Admin created successfully", token: token, username: username });
   } catch (error) {
     console.error("Error creating admin:", error);
     res.status(500).json({ message: "Internal server error" });
@@ -38,7 +38,7 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
     const token = generateToken(admin._id);
-    res.status(200).json({ token, adminId: admin._id });
+    res.status(200).json({ token, adminId: admin._id, username: username });
   } catch (error) {
     console.error("Error logging in admin:", error);
     res.status(500).json({ message: "Internal server error" });

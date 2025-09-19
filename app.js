@@ -5,6 +5,7 @@ const bodyParser = require("body-parser");
 const cors = require("cors");
 const adminRoutes = require("./routes/admin");
 const questionRoutes = require("./routes/question");
+const cookieParser = require("cookie-parser");
 const PORT = process.env.PORT || 3000;
 require("dotenv").config();
 mongoose
@@ -17,6 +18,7 @@ mongoose
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());
 app.use(bodyParser.json());
+app.use(cookieParser());
 app.use("/admin", adminRoutes);
 app.use("/questions", questionRoutes);
 
