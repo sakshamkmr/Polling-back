@@ -1,20 +1,23 @@
-// worker.js
 const { Worker } = require('bullmq');
 const IORedis = require('ioredis');
 const mongoose = require('mongoose');
-const Question = require('./schemas/question'); // your Mongoose model
+const Question = require('./schemas/question');
 require("dotenv").config();
+
 
 const connection = {
     host: '127.0.0.1',
     port: 6379,
-    maxRetriesPerRequest: null, // BullMQ requires this to be null
-  };
+    maxRetriesPerRequest: null,
+};
+
 
 mongoose.connect(process.env.MONGO_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true,
 });
+
+
 const worker = new Worker(
   'question-queue',
   async job => {
